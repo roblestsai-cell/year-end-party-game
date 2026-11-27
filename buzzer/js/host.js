@@ -8,6 +8,16 @@ let starting = false;
 let judging = false;
 let lastRoster = null;
 
+// 頁面內的提示訊息。不用 alert／confirm 彈出視窗，因為有些瀏覽器（例如 App 內建瀏覽器）會把它們擋掉。
+let noticeTimer = 0;
+function notice(text) {
+  const el = $('#notice');
+  clearTimeout(noticeTimer);
+  el.textContent = text;
+  el.hidden = !text;
+  if (text) noticeTimer = setTimeout(() => { el.hidden = true; }, 5000);
+}
+
 async function refresh() {
   try { room = await api.getRoom(); render(); } catch { /* 輪詢會再試 */ }
 }
@@ -138,7 +148,7 @@ async function init() {
   $('#start').addEventListener('click', async () => {
     starting = true;
     render();
-    try { await api.startRound(); } catch { alert('開始失敗，請檢查網路後再按一次'); }
+    try { await api.startRound(); } catch { notice('開始失敗，請檢查網路後再按一次'); }
     starting = false;
     await refresh();
   });
@@ -150,16 +160,37 @@ async function init() {
     try {
       const res = await api.judge(room.round, correct);
       if (res === 'correct' || res === 'wrong') room = { ...room, judged: res };
-    } catch { alert('判定失敗，請檢查網路後再按一次'); }
+    } catch { notice('判定失敗，請檢查網路後再按一次'); }
     judging = false;
     await Promise.all([refresh(), loadPlayers()]);
   };
   $('#judge-correct').addEventListener('click', () => judge(true));
   $('#judge-wrong').addEventListener('click', () => judge(false));
 
+  // 清空名單要按兩次：第一次按鈕變成「再按一次確認清空」，5 秒內再按才會真的清空
+  let clearArmed = 0;
+  const disarmClear = () => {
+    clearTimeout(clearArmed);
+    clearArmed = 0;
+    $('#clear').textContent = '清空名單';
+    $('#clear').classList.remove('danger');
+  };
   $('#clear').addEventListener('click', async () => {
-    if (!confirm('確定清空所有玩家？玩家需要重新輸入姓名，輪次和積分也會歸零。')) return;
-    try { await api.clearPlayers(); } catch { alert('清空失敗，請再試一次'); }
+    const btn = $('#clear');
+    if (!clearArmed) {
+      btn.textContent = '再按一次確認清空';
+      btn.classList.add('danger');
+      notice('清空後所有玩家要重新輸入姓名，輪次和積分也會歸零。確定的話請再按一次。');
+      clearArmed = setTimeout(disarmClear, 5000);
+      return;
+    }
+    disarmClear();
+    btn.disabled = true;
+    try {
+      await api.clearPlayers();
+      notice('已清空名單');
+    } catch { notice('清空失敗，請再試一次'); }
+    btn.disabled = false;
     lastRoster = null;
     await Promise.all([refresh(), loadPlayers()]);
   });

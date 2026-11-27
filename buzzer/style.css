@@ -95,6 +95,8 @@ body.host[data-phase="open"] .host-big { color: var(--green); }
 .card:has(.ranking) { max-height: 60vh; overflow: auto; }
 #no-players { margin: 8px 0 0; }
 .tools { display: flex; gap: 8px; justify-content: flex-end; }
+.ghost.danger { background: var(--red); color: #fff; border-color: var(--red); font-weight: 700; }
+.notice { color: var(--gold); margin: 0; text-align: right; line-height: 1.5; }
 
 @media (max-width: 760px) {
   #console { grid-template-columns: 1fr; }
