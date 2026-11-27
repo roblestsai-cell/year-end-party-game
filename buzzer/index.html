@@ -18,8 +18,9 @@
     <section id="join" class="card" hidden>
       <h1>尾牙搶答</h1>
       <form id="join-form" autocomplete="off">
-        <label for="name">請輸入你的姓名</label>
-        <input id="name" name="name" maxlength="20" required placeholder="例如：王小明">
+        <label for="name">請輸入你的全名</label>
+        <input id="name" name="name" maxlength="20" required placeholder="例如：王小明" aria-describedby="name-hint">
+        <p id="name-hint" class="hint">⚠️ 請填寫完整的真實姓名（全名）。沒有填全名的人，不列入搶答人選。</p>
         <button type="submit" class="primary">加入</button>
         <p id="join-error" class="error" hidden></p>
       </form>

@@ -4,7 +4,7 @@ const KEY = 'buzzer-mock-v1';
 const bc = new BroadcastChannel('buzzer-mock');
 const listeners = new Set();
 
-const fresh = () => ({ room: { round: 0, opensAt: null, winnerPlayer: null, winnerName: null }, players: [] });
+const fresh = () => ({ room: { round: 0, opensAt: null, winnerPlayer: null, winnerName: null, judged: null }, players: [] });
 function state() {
   try { return JSON.parse(localStorage.getItem(KEY)) || fresh(); } catch { return fresh(); }
 }
@@ -19,17 +19,17 @@ function requireHost() { if (!isHost()) throw new Error('host_only'); }
 export function create() {
   return {
     async serverNow() { return Date.now(); },
-    async getRoom() { await latency(); return { ...state().room }; },
+    async getRoom() { await latency(); return { judged: null, ...state().room }; },
     async listPlayers() {
       await latency();
-      return state().players.map(({ id, name, joinedAt }) => ({ id, name, joinedAt }));
+      return state().players.map(({ id, name, joinedAt, score }) => ({ id, name, joinedAt, score: score ?? 0 }));
     },
     async join(name) {
       await latency();
       const n = String(name ?? '').trim();
       if (!n || n.length > 20) throw new Error('name_invalid');
       const s = state();
-      const p = { id: crypto.randomUUID(), token: crypto.randomUUID(), name: n, joinedAt: Date.now() };
+      const p = { id: crypto.randomUUID(), token: crypto.randomUUID(), name: n, joinedAt: Date.now(), score: 0 };
       s.players.push(p);
       save(s);
       return { playerId: p.id, token: p.token, name: p.name };
@@ -62,8 +62,24 @@ export function create() {
       const s = state();
       const now = Date.now();
       if (s.room.opensAt != null && s.room.opensAt > now) return;
-      s.room = { round: s.room.round + 1, opensAt: now + 5000, winnerPlayer: null, winnerName: null };
+      s.room = { round: s.room.round + 1, opensAt: now + 5000, winnerPlayer: null, winnerName: null, judged: null };
       save(s);
+    },
+    async judge(round, correct) {
+      requireHost();
+      await latency();
+      const s = state();
+      const r = s.room;
+      if (r.round !== round) return 'stale';
+      if (!r.winnerPlayer) return 'no_winner';
+      if (r.judged) return 'already';
+      r.judged = correct ? 'correct' : 'wrong';
+      if (correct) {
+        const p = s.players.find((x) => x.id === r.winnerPlayer);
+        if (p) p.score = (p.score ?? 0) + 1;
+      }
+      save(s);
+      return r.judged;
     },
     async clearPlayers() { requireHost(); save(fresh()); },
     async signIn(email, password) {
@@ -73,7 +89,7 @@ export function create() {
     async signOut() { sessionStorage.removeItem('buzzer-mock-host'); },
     async getSession() { return isHost() ? { mock: true } : null; },
     subscribe(onRoom, onPlayers) {
-      const l = (s) => { onRoom({ ...s.room }); if (onPlayers) onPlayers(); };
+      const l = (s) => { onRoom({ judged: null, ...s.room }); if (onPlayers) onPlayers(); };
       listeners.add(l);
       return () => listeners.delete(l);
     },

@@ -33,6 +33,10 @@
         <p id="round" class="round"></p>
         <div id="big" class="big host-big"></div>
         <p id="status" class="status"></p>
+        <div id="judge" class="judge" hidden>
+          <button id="judge-correct" class="judge-btn correct" type="button">⭕ 答對 +1 分</button>
+          <button id="judge-wrong" class="judge-btn wrong" type="button">❌ 答錯</button>
+        </div>
         <button id="start" class="primary start" type="button">開始倒數</button>
       </div>
 
@@ -43,8 +47,12 @@
           <p><a id="player-link" target="_blank" rel="noopener"></a></p>
         </div>
         <div class="card">
-          <h2>玩家名單（<span id="count">0</span> 人）</h2>
-          <ol id="players" class="players"></ol>
+          <h2>積分排名（<span id="count">0</span> 人）</h2>
+          <table class="ranking">
+            <thead><tr><th>名次</th><th>姓名</th><th>積分</th></tr></thead>
+            <tbody id="players"></tbody>
+          </table>
+          <p id="no-players" class="muted">還沒有玩家加入</p>
         </div>
         <div class="tools">
           <button id="clear" type="button" class="ghost">清空名單</button>

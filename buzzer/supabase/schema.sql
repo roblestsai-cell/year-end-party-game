@@ -6,6 +6,8 @@
 --     並只在後台手動建立主持人帳號。
 --   * 玩家不登入，只用姓名加入，取得一組隨機 token（存在玩家手機的瀏覽器）。
 --   * 倒數開始、開放時間、誰最快，全部以「資料庫伺服器時間」判定，與玩家手機時間無關。
+--   * 積分存在 players.score；只有主持人（已登入）能透過 judge_answer() 判定答對／答錯，
+--     每一輪只能判定一次，答對 +1 分、答錯不扣分。
 
 create extension if not exists pgcrypto;
 
@@ -28,6 +30,11 @@ create table if not exists public.players (
   joined_at timestamptz not null default now()
 );
 
+-- 積分功能新增的欄位（舊專案重新執行這份檔案時會自動補上）
+alter table public.rooms   add column if not exists judged text
+  check (judged in ('correct', 'wrong'));          -- 本輪主持人的判定；null = 尚未判定
+alter table public.players add column if not exists score integer not null default 0;
+
 insert into public.rooms (id) values ('main') on conflict (id) do nothing;
 
 -- ---------- 權限 ----------
@@ -41,8 +48,8 @@ grant select on public.rooms to anon, authenticated;
 drop policy if exists rooms_read on public.rooms;
 create policy rooms_read on public.rooms for select to anon, authenticated using (true);
 
--- 玩家名單只有主持人能讀（token 欄位不開放）
-grant select (id, room_id, name, joined_at) on public.players to authenticated;
+-- 玩家名單與積分只有主持人能讀（token 欄位不開放）；沒有開放任何直接寫入，積分只能經由 judge_answer() 改變
+grant select (id, room_id, name, joined_at, score) on public.players to authenticated;
 drop policy if exists players_host_read on public.players;
 create policy players_host_read on public.players for select to authenticated using (true);
 
@@ -119,10 +126,36 @@ begin
   end if;
   update rooms
      set round = round + 1, opens_at = v_now + interval '5 seconds',
-         winner_player = null, winner_name = null, won_at = null, updated_at = v_now
+         winner_player = null, winner_name = null, won_at = null, judged = null, updated_at = v_now
    where id = 'main'
   returning * into v_room;
   return v_room;
+end $$;
+
+-- 主持人判定本輪搶答者答對或答錯。答對 +1 分，答錯不扣分；每一輪只能判定一次。
+-- 回傳：correct / wrong（這次判定成功）、already（本輪已判定過）、no_winner（還沒有人搶到）、stale（輪次已換）
+create or replace function public.judge_answer(p_round integer, p_correct boolean)
+returns text
+language plpgsql security definer set search_path = public as $$
+declare
+  v_room   rooms%rowtype;
+  v_result text;
+begin
+  if auth.uid() is null then raise exception 'host_only'; end if;
+  if p_correct is null then raise exception 'correct_required'; end if;
+  v_result := case when p_correct then 'correct' else 'wrong' end;
+
+  -- 鎖住房間這一列：兩次判定同時送到時，只有第一個會成功
+  select * into v_room from rooms where id = 'main' for update;
+  if v_room.round <> p_round then return 'stale'; end if;
+  if v_room.winner_player is null then return 'no_winner'; end if;
+  if v_room.judged is not null then return 'already'; end if;
+
+  update rooms set judged = v_result, updated_at = clock_timestamp() where id = 'main';
+  if p_correct then
+    update players set score = score + 1 where id = v_room.winner_player;
+  end if;
+  return v_result;
 end $$;
 
 -- 主持人清空名單（新場次用）
@@ -133,16 +166,17 @@ begin
   if auth.uid() is null then raise exception 'host_only'; end if;
   delete from players where room_id = 'main';
   update rooms set round = 0, opens_at = null, winner_player = null,
-         winner_name = null, won_at = null, updated_at = clock_timestamp()
+         winner_name = null, won_at = null, judged = null, updated_at = clock_timestamp()
    where id = 'main';
 end $$;
 
 revoke all on function public.join_game(text), public.whoami(uuid), public.buzz(uuid, integer),
-  public.start_round(), public.clear_players() from public;
+  public.start_round(), public.clear_players(), public.judge_answer(integer, boolean) from public;
 grant execute on function public.server_now_ms() to anon, authenticated;
 grant execute on function public.join_game(text), public.whoami(uuid), public.buzz(uuid, integer)
   to anon, authenticated;
-grant execute on function public.start_round(), public.clear_players() to authenticated;
+grant execute on function public.start_round(), public.clear_players(),
+  public.judge_answer(integer, boolean) to authenticated;
 
 -- ---------- 即時同步 ----------
 do $$ begin

@@ -4,6 +4,7 @@ const toRoom = (r) => r && ({
   opensAt: r.opens_at ? Date.parse(r.opens_at) : null,
   winnerPlayer: r.winner_player,
   winnerName: r.winner_name,
+  judged: r.judged ?? null,
 });
 
 async function rpc(sb, name, args) {
@@ -21,16 +22,16 @@ export function create(config) {
 
     async getRoom() {
       const { data, error } = await sb.from('rooms')
-        .select('round, opens_at, winner_player, winner_name').eq('id', 'main').single();
+        .select('round, opens_at, winner_player, winner_name, judged').eq('id', 'main').single();
       if (error) throw new Error(error.message);
       return toRoom(data);
     },
 
     async listPlayers() {
       const { data, error } = await sb.from('players')
-        .select('id, name, joined_at').eq('room_id', 'main').order('joined_at');
+        .select('id, name, joined_at, score').eq('room_id', 'main').order('joined_at');
       if (error) throw new Error(error.message);
-      return data.map((p) => ({ id: p.id, name: p.name, joinedAt: Date.parse(p.joined_at) }));
+      return data.map((p) => ({ id: p.id, name: p.name, joinedAt: Date.parse(p.joined_at), score: p.score ?? 0 }));
     },
 
     async join(name) {
@@ -46,6 +47,8 @@ export function create(config) {
 
     async buzz(token, round) { return rpc(sb, 'buzz', { p_token: token, p_round: round }); },
     async startRound() { await rpc(sb, 'start_round'); },
+    // 主持人判定：回傳 correct / wrong / already / no_winner / stale
+    async judge(round, correct) { return rpc(sb, 'judge_answer', { p_round: round, p_correct: correct }); },
     async clearPlayers() { await rpc(sb, 'clear_players'); },
 
     async signIn(email, password) {

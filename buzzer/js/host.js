@@ -5,6 +5,7 @@ const $ = (s) => document.querySelector(s);
 let api, clock;
 let room = null;
 let starting = false;
+let judging = false;
 let lastRoster = '';
 
 async function refresh() {
@@ -14,15 +15,24 @@ async function refresh() {
 async function loadPlayers() {
   try {
     const list = await api.listPlayers();
-    const key = list.map((p) => p.id).join(',');
+    // 積分高的在前；同分的人名次相同（例如 1、1、3），同分時先加入的排前面
+    list.sort((a, b) => (b.score - a.score) || (a.joinedAt - b.joinedAt));
+    const key = list.map((p) => `${p.id}:${p.score}`).join(',');
     if (key === lastRoster) return;
     lastRoster = key;
     $('#count').textContent = String(list.length);
-    const ol = $('#players');
-    ol.replaceChildren(...list.map((p) => {
-      const li = document.createElement('li');
-      li.textContent = p.name;
-      return li;
+    $('#no-players').hidden = list.length > 0;
+    let rank = 0;
+    $('#players').replaceChildren(...list.map((p, i) => {
+      if (i === 0 || p.score !== list[i - 1].score) rank = i + 1;
+      const tr = document.createElement('tr');
+      if (rank === 1 && p.score > 0) tr.className = 'top';
+      for (const text of [String(rank), p.name, String(p.score)]) {
+        const td = document.createElement('td');
+        td.textContent = text;
+        tr.appendChild(td);
+      }
+      return tr;
     }));
   } catch { /* 下次再試 */ }
 }
@@ -45,14 +55,21 @@ function render() {
     status = '等待最快的玩家…';
   } else {
     big = room.winnerName;
-    status = '🏆 最快搶答';
+    if (room.judged === 'correct') status = '⭕ 答對！+1 分';
+    else if (room.judged === 'wrong') status = '❌ 答錯，不加分';
+    else status = '🏆 最快搶答｜請判定答對或答錯';
   }
+  // 有人搶到、還沒判定時才出現「答對／答錯」；判定完才能進下一輪
+  const needJudge = phase === 'done' && !room.judged;
+  $('#judge').hidden = !needJudge;
+  $('#judge-correct').disabled = judging;
+  $('#judge-wrong').disabled = judging;
 
   $('#round').textContent = room.round ? `第 ${room.round} 輪` : '';
   $('#big').textContent = big;
   $('#status').textContent = status;
   btn.textContent = room.round ? '下一輪：開始倒數' : '開始倒數';
-  btn.disabled = starting || phase === 'countdown';
+  btn.disabled = starting || phase === 'countdown' || needJudge;
   document.body.dataset.phase = phase;
 }
 
@@ -120,8 +137,22 @@ async function init() {
     await refresh();
   });
 
+  const judge = async (correct) => {
+    if (judging || !room) return;
+    judging = true;
+    render();
+    try {
+      const res = await api.judge(room.round, correct);
+      if (res === 'correct' || res === 'wrong') room = { ...room, judged: res };
+    } catch { alert('判定失敗，請檢查網路後再按一次'); }
+    judging = false;
+    await Promise.all([refresh(), loadPlayers()]);
+  };
+  $('#judge-correct').addEventListener('click', () => judge(true));
+  $('#judge-wrong').addEventListener('click', () => judge(false));
+
   $('#clear').addEventListener('click', async () => {
-    if (!confirm('確定清空所有玩家？玩家需要重新輸入姓名，輪次也會歸零。')) return;
+    if (!confirm('確定清空所有玩家？玩家需要重新輸入姓名，輪次和積分也會歸零。')) return;
     try { await api.clearPlayers(); } catch { alert('清空失敗，請再試一次'); }
     lastRoster = '';
     await Promise.all([refresh(), loadPlayers()]);
