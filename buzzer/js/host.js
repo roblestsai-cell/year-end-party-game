@@ -6,7 +6,7 @@ let api, clock;
 let room = null;
 let starting = false;
 let judging = false;
-let lastRoster = '';
+let lastRoster = null;
 
 async function refresh() {
   try { room = await api.getRoom(); render(); } catch { /* 輪詢會再試 */ }
@@ -154,7 +154,7 @@ async function init() {
   $('#clear').addEventListener('click', async () => {
     if (!confirm('確定清空所有玩家？玩家需要重新輸入姓名，輪次和積分也會歸零。')) return;
     try { await api.clearPlayers(); } catch { alert('清空失敗，請再試一次'); }
-    lastRoster = '';
+    lastRoster = null;
     await Promise.all([refresh(), loadPlayers()]);
   });
 
