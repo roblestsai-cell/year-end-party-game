@@ -80,6 +80,7 @@ body.host[data-phase="open"] .host-big { color: var(--green); }
 .qr { display: flex; justify-content: center; }
 .qr img { width: 100%; max-width: 240px; background: #fff; border-radius: 8px; image-rendering: pixelated; }
 .side a { color: var(--muted); font-size: .8rem; word-break: break-all; }
+.buzz-time { font-size: clamp(1.6rem, 4vw, 3rem); font-weight: 700; color: var(--gold); margin: 0; font-variant-numeric: tabular-nums; }
 .judge { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
 .judge-btn { font-size: 1.6rem; font-weight: 800; padding: 18px 32px; color: #fff; }
 .judge-btn.correct { background: var(--green); }

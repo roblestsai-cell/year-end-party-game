@@ -4,6 +4,7 @@ const toRoom = (r) => r && ({
   opensAt: r.opens_at ? Date.parse(r.opens_at) : null,
   winnerPlayer: r.winner_player,
   winnerName: r.winner_name,
+  wonAt: r.won_at ? Date.parse(r.won_at) : null,
   judged: r.judged ?? null,
 });
 
@@ -22,7 +23,7 @@ export function create(config) {
 
     async getRoom() {
       const { data, error } = await sb.from('rooms')
-        .select('round, opens_at, winner_player, winner_name, judged').eq('id', 'main').single();
+        .select('round, opens_at, winner_player, winner_name, won_at, judged').eq('id', 'main').single();
       if (error) throw new Error(error.message);
       return toRoom(data);
     },

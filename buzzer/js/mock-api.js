@@ -4,7 +4,7 @@ const KEY = 'buzzer-mock-v1';
 const bc = new BroadcastChannel('buzzer-mock');
 const listeners = new Set();
 
-const fresh = () => ({ room: { round: 0, opensAt: null, winnerPlayer: null, winnerName: null, judged: null }, players: [] });
+const fresh = () => ({ room: { round: 0, opensAt: null, winnerPlayer: null, winnerName: null, wonAt: null, judged: null }, players: [] });
 function state() {
   try { return JSON.parse(localStorage.getItem(KEY)) || fresh(); } catch { return fresh(); }
 }
@@ -51,6 +51,7 @@ export function create() {
       if (!r.winnerPlayer) {
         r.winnerPlayer = p.id;
         r.winnerName = p.name;
+        r.wonAt = now;
         save(s);
         return 'won';
       }
@@ -62,7 +63,7 @@ export function create() {
       const s = state();
       const now = Date.now();
       if (s.room.opensAt != null && s.room.opensAt > now) return;
-      s.room = { round: s.room.round + 1, opensAt: now + 5000, winnerPlayer: null, winnerName: null, judged: null };
+      s.room = { round: s.room.round + 1, opensAt: now + 5000, winnerPlayer: null, winnerName: null, wonAt: null, judged: null };
       save(s);
     },
     async judge(round, correct) {

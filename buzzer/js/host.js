@@ -61,6 +61,12 @@ function render() {
   }
   // 有人搶到、還沒判定時才出現「答對／答錯」；判定完才能進下一輪
   const needJudge = phase === 'done' && !room.judged;
+  // 搶答秒數：從開放搶答到按下的時間，兩個時間點都是資料庫伺服器記錄的
+  const showTime = phase === 'done' && room.wonAt != null && room.opensAt != null;
+  $('#buzz-time').hidden = !showTime;
+  if (showTime) {
+    $('#buzz-time').textContent = `⏱ ${(Math.max(0, room.wonAt - room.opensAt) / 1000).toFixed(3)} 秒`;
+  }
   $('#judge').hidden = !needJudge;
   $('#judge-correct').disabled = judging;
   $('#judge-wrong').disabled = judging;
