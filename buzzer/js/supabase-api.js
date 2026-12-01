@@ -35,6 +35,14 @@ export function create(config) {
       return data.map((p) => ({ id: p.id, name: p.name, joinedAt: Date.parse(p.joined_at), score: p.score ?? 0 }));
     },
 
+    // 這一輪按鈴順序（含第 1 名），依伺服器時間排序
+    async listBuzzes(round) {
+      const { data, error } = await sb.from('buzzes')
+        .select('player_id, name, at').eq('round', round).order('at').limit(10);
+      if (error) throw new Error(error.message);
+      return data.map((b) => ({ playerId: b.player_id, name: b.name, at: Date.parse(b.at) }));
+    },
+
     async join(name) {
       const rows = await rpc(sb, 'join_game', { p_name: name });
       const p = rows[0];
@@ -65,7 +73,8 @@ export function create(config) {
         .on('postgres_changes', { event: '*', schema: 'public', table: 'rooms', filter: 'id=eq.main' },
           (p) => p.new && onRoom(toRoom(p.new)));
       if (onPlayers) {
-        ch = ch.on('postgres_changes', { event: '*', schema: 'public', table: 'players' }, () => onPlayers());
+        ch = ch.on('postgres_changes', { event: '*', schema: 'public', table: 'players' }, () => onPlayers())
+          .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'buzzes' }, () => onPlayers());
       }
       ch.subscribe();
       return () => sb.removeChannel(ch);

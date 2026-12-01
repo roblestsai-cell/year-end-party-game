@@ -4,7 +4,7 @@ const KEY = 'buzzer-mock-v1';
 const bc = new BroadcastChannel('buzzer-mock');
 const listeners = new Set();
 
-const fresh = () => ({ room: { round: 0, opensAt: null, winnerPlayer: null, winnerName: null, wonAt: null, judged: null }, players: [] });
+const fresh = () => ({ room: { round: 0, opensAt: null, winnerPlayer: null, winnerName: null, wonAt: null, judged: null }, players: [], buzzes: [] });
 function state() {
   try { return JSON.parse(localStorage.getItem(KEY)) || fresh(); } catch { return fresh(); }
 }
@@ -23,6 +23,12 @@ export function create() {
     async listPlayers() {
       await latency();
       return state().players.map(({ id, name, joinedAt, score }) => ({ id, name, joinedAt, score: score ?? 0 }));
+    },
+    async listBuzzes(round) {
+      await latency();
+      return (state().buzzes || []).filter((b) => b.round === round)
+        .sort((a, b) => a.at - b.at).slice(0, 10)
+        .map(({ playerId, name, at }) => ({ playerId, name, at }));
     },
     async join(name) {
       await latency();
@@ -48,14 +54,24 @@ export function create() {
       if (r.round !== round) return 'stale';
       if (r.opensAt == null) return 'not_open';
       if (r.opensAt > now) return 'too_early';
+      s.buzzes = s.buzzes || [];
+      const record = () => {
+        if (!s.buzzes.some((b) => b.round === round && b.playerId === p.id)) {
+          s.buzzes.push({ round, playerId: p.id, name: p.name, at: now });
+        }
+      };
       if (!r.winnerPlayer) {
         r.winnerPlayer = p.id;
         r.winnerName = p.name;
         r.wonAt = now;
+        record();
         save(s);
         return 'won';
       }
-      return r.winnerPlayer === p.id ? 'won' : 'late';
+      if (r.winnerPlayer === p.id) return 'won';
+      record();
+      save(s);
+      return 'late';
     },
     async startRound() {
       requireHost();
@@ -64,6 +80,7 @@ export function create() {
       const now = Date.now();
       if (s.room.opensAt != null && s.room.opensAt > now) return;
       s.room = { round: s.room.round + 1, opensAt: now + 5000, winnerPlayer: null, winnerName: null, wonAt: null, judged: null };
+      s.buzzes = [];
       save(s);
     },
     async judge(round, correct) {

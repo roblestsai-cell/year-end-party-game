@@ -65,7 +65,7 @@ button:disabled { cursor: default; }
 
 /* 主持頁 */
 .host #login { max-width: 420px; margin: 10vh auto 0; }
-#console { display: grid; grid-template-columns: 1fr 300px; gap: 16px; align-items: start; }
+#console { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
 .stage {
   background: var(--panel); border: 1px solid var(--line); border-radius: 20px;
   min-height: 70vh; padding: 24px; display: flex; flex-direction: column;
@@ -92,13 +92,49 @@ body.host[data-phase="open"] .host-big { color: var(--green); }
 .ranking th:first-child, .ranking td:first-child { width: 3em; text-align: center; }
 .ranking th:last-child, .ranking td:last-child { width: 3.5em; text-align: right; font-weight: 700; }
 .ranking tr.top td { color: var(--gold); }
-.card:has(.ranking) { max-height: 60vh; overflow: auto; }
+.list-card { max-height: 60vh; overflow: auto; }
+/* 第一名下方的 2～10 名 */
+.runners {
+  list-style: none; margin: 4px 0 0; padding: 0; width: min(100%, 720px);
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.runners li {
+  display: flex; align-items: baseline; gap: 8px; padding: 8px 12px;
+  background: #1f0b0b; border: 1px solid var(--line); border-radius: 10px; text-align: left;
+}
+.runners .rk { color: var(--gold); font-weight: 800; min-width: 1.4em; }
+.runners .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.1rem; }
+.runners .sc { color: var(--muted); }
+.join-card h2 { text-align: center; }
+.join-card p { margin: 8px 0 0; text-align: center; }
 #no-players { margin: 8px 0 0; }
 .tools { display: flex; gap: 8px; justify-content: flex-end; }
 .ghost.danger { background: var(--red); color: #fff; border-color: var(--red); font-weight: 700; }
 .notice { color: var(--gold); margin: 0; text-align: right; line-height: 1.5; }
 
+@media (max-width: 520px) {
+  .runners { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (max-width: 760px) {
   #console { grid-template-columns: 1fr; }
   .stage { min-height: 50vh; }
+}
+
+/* 搶答結果框和積分排名框一樣高，內容縮小一些 */
+.host .stage { min-height: 0; height: 62vh; padding: 16px; gap: 8px; overflow: auto; }
+.host .list-card { height: 62vh; max-height: none; }
+.host .round { font-size: 1rem; }
+.host .host-big { font-size: clamp(2.4rem, 6.5vw, 5.5rem); }
+.host .buzz-time { font-size: clamp(1.3rem, 3vw, 2.2rem); }
+.host .status { font-size: 1.15rem; margin: 0; }
+.host .runners { gap: 6px; }
+.host .runners li { padding: 5px 10px; }
+.host .runners .nm { font-size: 1rem; }
+.host .runners .sc { font-size: .85rem; }
+.host .judge-btn { font-size: 1.25rem; padding: 12px 24px; }
+.host .start { font-size: 1.2rem; padding: 12px 28px; margin-top: 4px; }
+@media (max-width: 760px) {
+  .host .stage, .host .list-card { height: auto; min-height: 0; }
+  .host .list-card { max-height: 60vh; }
 }

@@ -7,6 +7,7 @@ let room = null;
 let starting = false;
 let judging = false;
 let lastRoster = null;
+let lastBuzzKey = null;
 
 // 頁面內的提示訊息。不用 alert／confirm 彈出視窗，因為有些瀏覽器（例如 App 內建瀏覽器）會把它們擋掉。
 let noticeTimer = 0;
@@ -45,6 +46,36 @@ async function loadPlayers() {
       return tr;
     }));
   } catch { /* 下次再試 */ }
+}
+
+// 本輪按鈴順序的第 2～10 名和秒數（秒數 = 按下時間 − 開放時間，都是伺服器時間）
+async function loadBuzzes() {
+  const r = room;
+  if (!r || !r.round || r.opensAt == null || typeof api.listBuzzes !== 'function') { showBuzzes([], r); return; }
+  try {
+    const list = await api.listBuzzes(r.round);
+    if (room && room.round !== r.round) return;   // 這段時間已經換下一輪
+    showBuzzes(list, r);
+  } catch { /* 資料庫還沒更新或網路斷線，下次再試 */ }
+}
+
+function showBuzzes(list, r) {
+  const rest = list.slice(1, 10);
+  const key = (r ? r.round : 0) + '|' + rest.map((b) => `${b.playerId}:${b.at}`).join(',');
+  if (key === lastBuzzKey) return;
+  lastBuzzKey = key;
+  $('#buzzes').hidden = rest.length === 0;
+  $('#buzzes').replaceChildren(...rest.map((b, i) => {
+    const li = document.createElement('li');
+    const sec = (Math.max(0, b.at - r.opensAt) / 1000).toFixed(3) + ' 秒';
+    for (const [cls, text] of [['rk', String(i + 2)], ['nm', b.name], ['sc', sec]]) {
+      const span = document.createElement('span');
+      span.className = cls;
+      span.textContent = text;
+      li.appendChild(span);
+    }
+    return li;
+  }));
 }
 
 function render() {
@@ -109,14 +140,16 @@ async function enter() {
   $('#console').hidden = false;
   renderQr();
   await clock.sync();
-  api.subscribe((r) => { room = r; render(); }, loadPlayers);
+  api.subscribe((r) => { room = r; render(); loadBuzzes(); }, () => { loadPlayers(); loadBuzzes(); });
   await Promise.all([refresh(), loadPlayers()]);
+  await loadBuzzes();
   setInterval(refresh, 2000);
   setInterval(loadPlayers, 3000);
+  setInterval(loadBuzzes, 2000);
   setInterval(() => clock.sync(), 30000);
   setInterval(render, 100);
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) { clock.sync(); refresh(); loadPlayers(); }
+    if (!document.hidden) { clock.sync(); refresh(); loadPlayers(); loadBuzzes(); }
   });
 }
 
@@ -193,6 +226,7 @@ async function init() {
     btn.disabled = false;
     lastRoster = null;
     await Promise.all([refresh(), loadPlayers()]);
+    await loadBuzzes();
   });
 
   $('#logout').addEventListener('click', async () => {

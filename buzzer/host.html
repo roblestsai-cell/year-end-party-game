@@ -33,6 +33,7 @@
         <p id="round" class="round"></p>
         <div id="big" class="big host-big"></div>
         <p id="buzz-time" class="buzz-time" hidden></p>
+        <ol id="buzzes" class="runners" hidden></ol>
         <p id="status" class="status"></p>
         <div id="judge" class="judge" hidden>
           <button id="judge-correct" class="judge-btn correct" type="button">⭕ 答對 +1 分</button>
@@ -42,12 +43,7 @@
       </div>
 
       <div class="side">
-        <div class="card">
-          <h2>玩家掃描加入</h2>
-          <div id="qr" class="qr"></div>
-          <p><a id="player-link" target="_blank" rel="noopener"></a></p>
-        </div>
-        <div class="card">
+        <div class="card list-card">
           <h2>積分排名（<span id="count">0</span> 人）</h2>
           <table class="ranking">
             <thead><tr><th>名次</th><th>姓名</th><th>積分</th></tr></thead>
@@ -60,6 +56,11 @@
           <button id="logout" type="button" class="ghost">登出</button>
         </div>
         <p id="notice" class="notice" role="status" hidden></p>
+        <div class="card join-card">
+          <h2>玩家掃描加入</h2>
+          <div id="qr" class="qr"></div>
+          <p><a id="player-link" target="_blank" rel="noopener"></a></p>
+        </div>
       </div>
     </section>
   </main>

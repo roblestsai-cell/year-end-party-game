@@ -35,13 +35,24 @@ alter table public.rooms   add column if not exists judged text
   check (judged in ('correct', 'wrong'));          -- 本輪主持人的判定；null = 尚未判定
 alter table public.players add column if not exists score integer not null default 0;
 
+-- 每一輪每個人第一次有效按鈴的時間（主持頁顯示第 2～10 名用）
+create table if not exists public.buzzes (
+  round     integer     not null,
+  player_id uuid        not null references public.players(id) on delete cascade,
+  name      text        not null,
+  at        timestamptz not null,
+  primary key (round, player_id)
+);
+create index if not exists buzzes_round_at on public.buzzes (round, at);
+
 insert into public.rooms (id) values ('main') on conflict (id) do nothing;
 
 -- ---------- 權限 ----------
 alter table public.rooms   enable row level security;
 alter table public.players enable row level security;
+alter table public.buzzes  enable row level security;
 
-revoke all on public.rooms, public.players from anon, authenticated;
+revoke all on public.rooms, public.players, public.buzzes from anon, authenticated;
 
 -- 房間狀態（輪次、開放時間、得主）大家都能讀，玩家頁靠它同步
 grant select on public.rooms to anon, authenticated;
@@ -52,6 +63,11 @@ create policy rooms_read on public.rooms for select to anon, authenticated using
 grant select (id, room_id, name, joined_at, score) on public.players to authenticated;
 drop policy if exists players_host_read on public.players;
 create policy players_host_read on public.players for select to authenticated using (true);
+
+-- 按鈴順序只有主持人能讀；只能經由 buzz() 寫入
+grant select on public.buzzes to authenticated;
+drop policy if exists buzzes_host_read on public.buzzes;
+create policy buzzes_host_read on public.buzzes for select to authenticated using (true);
 
 -- ---------- 函式 ----------
 -- 伺服器現在時間（毫秒），用來校正手機時鐘的倒數顯示
@@ -100,13 +116,20 @@ begin
          won_at = v_now, updated_at = v_now
    where id = 'main' and round = p_round and opens_at is not null
      and opens_at <= v_now and winner_player is null;
-  if found then return 'won'; end if;
+  if found then
+    insert into buzzes (round, player_id, name, at) values (p_round, v_player.id, v_player.name, v_now)
+      on conflict do nothing;
+    return 'won';
+  end if;
 
   select * into v_room from rooms where id = 'main';
   if v_room.round <> p_round then return 'stale'; end if;
   if v_room.opens_at is null then return 'not_open'; end if;
   if v_room.opens_at > v_now then return 'too_early'; end if;
   if v_room.winner_player = v_player.id then return 'won'; end if;
+  -- 慢了一步的人也記下時間（同一輪只記第一次），主持頁排第 2 名以後
+  insert into buzzes (round, player_id, name, at) values (p_round, v_player.id, v_player.name, v_now)
+    on conflict do nothing;
   return 'late';
 end $$;
 
@@ -129,6 +152,7 @@ begin
          winner_player = null, winner_name = null, won_at = null, judged = null, updated_at = v_now
    where id = 'main'
   returning * into v_room;
+  delete from buzzes where round <> v_room.round;   -- 舊輪次的按鈴紀錄用不到了
   return v_room;
 end $$;
 
@@ -164,6 +188,7 @@ returns void
 language plpgsql security definer set search_path = public as $$
 begin
   if auth.uid() is null then raise exception 'host_only'; end if;
+  delete from buzzes;
   delete from players where room_id = 'main';
   update rooms set round = 0, opens_at = null, winner_player = null,
          winner_name = null, won_at = null, judged = null, updated_at = clock_timestamp()
@@ -182,4 +207,5 @@ grant execute on function public.start_round(), public.clear_players(),
 do $$ begin
   begin alter publication supabase_realtime add table public.rooms;   exception when duplicate_object then null; end;
   begin alter publication supabase_realtime add table public.players; exception when duplicate_object then null; end;
+  begin alter publication supabase_realtime add table public.buzzes;  exception when duplicate_object then null; end;
 end $$;
