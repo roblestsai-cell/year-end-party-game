@@ -188,7 +188,7 @@ returns void
 language plpgsql security definer set search_path = public as $$
 begin
   if auth.uid() is null then raise exception 'host_only'; end if;
-  delete from buzzes;
+  delete from buzzes where true;   -- Supabase 不允許沒有 WHERE 的 DELETE
   delete from players where room_id = 'main';
   update rooms set round = 0, opens_at = null, winner_player = null,
          winner_name = null, won_at = null, judged = null, updated_at = clock_timestamp()
